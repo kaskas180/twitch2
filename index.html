@@ -7,22 +7,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Twitch 2窓</title>
 <style>
-  :root { --bg:#0e0e10; --panel:#18181b; --ink:#efeff1; --sub:#adadb8; --accent:#9147ff; --line:#2f2f35; }
+  :root { --bg:#0e0e10; --panel:#18181b; --ink:#efeff1; --sub:#adadb8; --accent:#9147ff; --line:#2f2f35; --warn:#eb0400; }
   * { box-sizing:border-box; min-width:0; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
     font:15px/1.4 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
   body { display:flex; flex-direction:column; height:100dvh;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
-  /* 上部の操作バー */
   header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px; background:var(--panel); border-bottom:1px solid var(--line); }
   header.hidden { display:none; }
-  input { font-size:16px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0e0e10; color:var(--ink); width:9.5em; }
+  input[type=text] { font-size:16px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0e0e10; color:var(--ink); width:9.5em; }
   button { font-size:15px; min-height:40px; padding:0 14px; border-radius:8px; border:0; background:#2f2f35; color:var(--ink); cursor:pointer; }
   button.primary { background:var(--accent); }
   button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  label.opt { display:flex; align-items:center; gap:6px; color:var(--sub); font-size:13px; min-height:40px; }
+  label.opt input { width:20px; height:20px; accent-color:var(--accent); }
+  .note { width:100%; color:var(--sub); font-size:13px; margin:0; }
 
-  /* 2つのプレーヤー:横向きは左右、縦向きは上下 */
   main { flex:1; display:grid; gap:4px; padding:4px; grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
   @media (orientation:portrait) { main { grid-template-columns:1fr; grid-template-rows:1fr 1fr; } }
   main.v { grid-template-columns:1fr; grid-template-rows:1fr 1fr; }
@@ -33,9 +34,10 @@
   .player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
   .bar { display:flex; gap:6px; align-items:center; padding:4px 6px; background:var(--panel); }
   .bar .name { flex:1; color:var(--sub); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar .state { font-size:12px; color:var(--sub); white-space:nowrap; }
+  .bar .state.stopped { color:var(--warn); }
   .bar button { min-height:34px; padding:0 10px; font-size:13px; }
   .bar button.on { background:var(--accent); }
-  .bar input[type=range] { width:80px; padding:0; border:0; accent-color:var(--accent); }
   .empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--sub); font-size:14px; padding:12px; text-align:center; }
 
   #show { position:fixed; top:calc(env(safe-area-inset-top) + 6px); right:calc(env(safe-area-inset-right) + 6px); z-index:9; display:none; opacity:.6; }
@@ -45,12 +47,14 @@
 <body>
 
 <header id="top">
-  <input id="chA" placeholder="チャンネル1" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <input id="chB" placeholder="チャンネル2" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <button class="primary" id="load">表示</button>
-  <button id="bothSound">両方の音を出す</button>
+  <input type="text" id="chA" placeholder="チャンネル1" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <input type="text" id="chB" placeholder="チャンネル2" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <button id="load">表示</button>
+  <button class="primary" id="playBoth">両方を音ありで再生</button>
+  <label class="opt"><input type="checkbox" id="resume" checked>止まったら自動で再開</label>
   <button id="layout">配置:自動</button>
   <button id="hide">バーを隠す</button>
+  <p class="note">再生は、プレーヤー内の再生ボタンではなく「両方を音ありで再生」を使ってください。音量はiPhone/iPadの仕様で個別に変えられないので、本体の音量ボタンで調整します。</p>
 </header>
 <button id="show">操作</button>
 
@@ -59,16 +63,18 @@
     <div class="player" id="pA"><div class="empty">上にチャンネル名を入れて「表示」</div></div>
     <div class="bar">
       <span class="name" id="nA">-</span>
+      <span class="state" id="sA"></span>
+      <button id="tA">停止</button>
       <button id="mA">ミュート中</button>
-      <input type="range" id="vA" min="0" max="1" step="0.05" value="0.5" aria-label="チャンネル1の音量">
     </div>
   </section>
   <section class="slot">
     <div class="player" id="pB"><div class="empty">チャンネル名はURLの twitch.tv/ のあとの部分です</div></div>
     <div class="bar">
       <span class="name" id="nB">-</span>
+      <span class="state" id="sB"></span>
+      <button id="tB">停止</button>
       <button id="mB">ミュート中</button>
-      <input type="range" id="vB" min="0" max="1" step="0.05" value="0.5" aria-label="チャンネル2の音量">
     </div>
   </section>
 </main>
@@ -77,9 +83,11 @@
 <script>
 {
   const $ = id => document.getElementById(id);
+  const KEYS = ['A', 'B'];
   const players = { A: null, B: null };
+  // 自分で「停止」を押したかどうか(押していないのに止まったら自動で再開する)
+  const wantPlay = { A: true, B: true };
 
-  // チャンネル名を整える(URLを貼っても名前だけ取り出す)
   const clean = s => {
     s = (s || '').trim();
     const m = s.match(/twitch\.tv\/([A-Za-z0-9_]+)/);
@@ -92,37 +100,43 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
 
-  function updateMuteButton(key) {
-    const p = players[key], b = $('m' + key);
+  // 表示をプレーヤーの実際の状態に合わせる(プレーヤー内で操作された場合も追いつく)
+  function refresh(key) {
+    const p = players[key];
     if (!p) return;
-    const muted = p.getMuted();
-    b.textContent = muted ? 'ミュート中' : '音あり';
-    b.classList.toggle('on', !muted);
+    let muted = true, paused = true;
+    try { muted = p.getMuted(); paused = p.isPaused(); } catch (e) { return; }
+    const m = $('m' + key), t = $('t' + key), s = $('s' + key);
+    m.textContent = muted ? 'ミュート中' : '音あり';
+    m.classList.toggle('on', !muted);
+    t.textContent = paused ? '再生' : '停止';
+    s.textContent = paused ? '停止中' : '再生中';
+    s.classList.toggle('stopped', paused);
   }
 
   function makePlayer(key, channel) {
-    const box = $('p' + key);
     $('n' + key).textContent = channel || '-';
     if (!channel) return;
-    if (players[key]) {               // すでにあればチャンネルだけ切り替え
-      players[key].setChannel(channel);
-      return;
-    }
+    if (players[key]) { players[key].setChannel(channel); return; }
+    const box = $('p' + key);
     box.innerHTML = '';
     const p = new Twitch.Player(box.id, {
-      channel,
-      width: '100%',
-      height: '100%',
+      channel, width: '100%', height: '100%',
       parent: [location.hostname],
       autoplay: true,
-      muted: true                      // iPhone/iPadは音ありの自動再生ができないので、最初はミュート
+      muted: true      // iPhone/iPadは音ありの自動再生ができないので最初はミュート
     });
     players[key] = p;
-    p.addEventListener(Twitch.Player.READY, () => {
-      p.setVolume(parseFloat($('v' + key).value));
-      updateMuteButton(key);
+    p.addEventListener(Twitch.Player.READY, () => refresh(key));
+    p.addEventListener(Twitch.Player.PLAY, () => refresh(key));
+    p.addEventListener(Twitch.Player.PLAYING, () => refresh(key));
+    p.addEventListener(Twitch.Player.PAUSE, () => {
+      refresh(key);
+      // もう片方の再生で止められた場合などは、少し待って再開を試す
+      if (wantPlay[key] && $('resume').checked) {
+        setTimeout(() => { try { if (players[key].isPaused()) players[key].play(); } catch (e) {} }, 700);
+      }
     });
-    p.addEventListener(Twitch.Player.PLAYING, () => updateMuteButton(key));
   }
 
   function load() {
@@ -133,31 +147,42 @@
     makePlayer('B', b);
   }
 
-  // ボタンを押したタイミングで音を出す(iOSはタップ操作の中でないと音を出せない)
-  function unmute(key, on) {
-    const p = players[key];
-    if (!p) return;
-    p.setMuted(!on);
-    if (on) p.play();
-    setTimeout(() => updateMuteButton(key), 300);
-  }
+  // 1回のタップの中で両方を再生・ミュート解除する(iOSはタップの中でないと音を出せない)
+  $('playBoth').addEventListener('click', () => {
+    KEYS.forEach(key => {
+      const p = players[key];
+      if (!p) return;
+      wantPlay[key] = true;
+      p.setMuted(false);
+      p.play();
+    });
+    setTimeout(() => KEYS.forEach(refresh), 500);
+  });
 
-  ['A', 'B'].forEach(key => {
+  KEYS.forEach(key => {
     $('m' + key).addEventListener('click', () => {
       const p = players[key];
-      if (p) unmute(key, p.getMuted());
+      if (!p) return;
+      const willUnmute = p.getMuted();
+      p.setMuted(!willUnmute);
+      if (willUnmute && p.isPaused()) { wantPlay[key] = true; p.play(); }
+      setTimeout(() => refresh(key), 300);
     });
-    $('v' + key).addEventListener('input', e => {
+    $('t' + key).addEventListener('click', () => {
       const p = players[key];
-      if (p) p.setVolume(parseFloat(e.target.value));
+      if (!p) return;
+      if (p.isPaused()) { wantPlay[key] = true; p.play(); }
+      else { wantPlay[key] = false; p.pause(); }
+      setTimeout(() => refresh(key), 300);
     });
   });
 
-  $('bothSound').addEventListener('click', () => { unmute('A', true); unmute('B', true); });
+  // 念のため1秒ごとに表示を実際の状態に合わせる
+  const ticker = setInterval(() => KEYS.forEach(refresh), 1000);
+
   $('load').addEventListener('click', load);
   ['chA', 'chB'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') load(); }));
 
-  // 配置の切り替え:自動 → 左右 → 上下
   const modes = [['', '自動'], ['h', '左右'], ['v', '上下']];
   let mi = 0;
   $('layout').addEventListener('click', () => {
@@ -166,11 +191,9 @@
     $('layout').textContent = '配置:' + modes[mi][1];
   });
 
-  // 操作バーを隠して画面を広く使う
   $('hide').addEventListener('click', () => { $('top').classList.add('hidden'); $('show').classList.add('visible'); });
   $('show').addEventListener('click', () => { $('top').classList.remove('hidden'); $('show').classList.remove('visible'); });
 
-  // URLの ?a=名前&b=名前 か、前回のチャンネルで開く
   const q = new URLSearchParams(location.search);
   $('chA').value = q.get('a') || store.get('chA');
   $('chB').value = q.get('b') || store.get('chB');
