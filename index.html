@@ -151,6 +151,13 @@
       <button data-v="right">映像の右</button>
       <button data-v="below">映像の下</button>
     </div>
+    <p class="hint">コメントの遅延(映像の遅れに合わせる)</p>
+    <div class="seg">
+      <button id="delayMinus" aria-label="1秒減らす">−1秒</button>
+      <button id="delayShow" disabled style="opacity:1">8秒</button>
+      <button id="delayPlus" aria-label="1秒増やす">+1秒</button>
+    </div>
+    <p class="hint">コメントが映像より先に流れるなら増やし、遅れるなら減らします。変更は、そのあとに届くコメントから反映されます。</p>
     <label class="opt"><input type="checkbox" id="showInfo" checked>映像の下に「配信者名+枠名」を表示</label>
     <p class="hint">枠名(配信タイトル)は、Twitchにログインしているときに表示されます。ログインしていないときはチャンネル名だけになります。</p>
     <label class="opt"><input type="checkbox" id="resume" checked>止まったら自動で再開</label>
@@ -264,6 +271,8 @@
   /* ---------- チャット(ログイン不要の読み取り専用) ---------- */
   const CHAT_MODES = { off: 'オフ', right: '右', below: '下' };
   let chatMode = CHAT_MODES[store.get('chatMode')] ? store.get('chatMode') : 'off';
+  const savedDelay = parseFloat(store.get('chatDelay'));
+  let chatDelay = Number.isFinite(savedDelay) ? savedDelay : 8;
   let ws = null, wsReady = false, retry = 0;
   const joined = { A: '', B: '' };
   const MAX_MSGS = 200;
@@ -314,7 +323,15 @@
     if (m.cmd === 'PING') { if (ws) ws.send('PONG :' + m.text); return; }
     if (m.cmd === '001') { wsReady = true; retry = 0; KEYS.forEach(joinFor); return; }
     const ch = (m.params[0] || '').replace(/^#/, '');
-    const keys = KEYS.filter(k => joined[k] === ch);
+    if (!KEYS.some(k => joined[k] === ch)) return;
+    // 映像の遅れに合わせて、指定した秒数だけ遅らせて表示する
+    const delay = chatDelay * 1000;
+    if (delay > 0) setTimeout(() => showLine(m, ch), delay);
+    else showLine(m, ch);
+  }
+
+  function showLine(m, ch) {
+    const keys = KEYS.filter(k => joined[k] === ch);   // 待っている間にチャンネルを変えた場合は表示しない
     if (!keys.length) return;
     if (m.cmd === 'PRIVMSG') {
       const user = m.tags['display-name'] || (m.prefix || '').split('!')[0];
@@ -404,6 +421,12 @@
   });
   document.querySelectorAll('#chatSeg button').forEach(b =>
     b.addEventListener('click', () => { chatMode = b.dataset.v; applyChatMode(); }));
+
+  /* ---------- コメントの遅延 ---------- */
+  function renderDelay() { $('delayShow').textContent = chatDelay + '秒'; store.set('chatDelay', String(chatDelay)); }
+  $('delayMinus').addEventListener('click', () => { chatDelay = Math.max(0, chatDelay - 1); renderDelay(); });
+  $('delayPlus').addEventListener('click', () => { chatDelay = Math.min(60, chatDelay + 1); renderDelay(); });
+  renderDelay();
 
   /* ---------- 表示の設定 ---------- */
   const infoSaved = store.get('showInfo');
