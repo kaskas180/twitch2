@@ -161,6 +161,8 @@
     <label class="opt"><input type="checkbox" id="showInfo" checked>映像の下に「配信者名+枠名」を表示</label>
     <p class="hint">枠名(配信タイトル)は、Twitchにログインしているときに表示されます。ログインしていないときはチャンネル名だけになります。</p>
     <label class="opt"><input type="checkbox" id="resume" checked>止まったら自動で再開</label>
+    <h2>ホーム画面に戻ったとき</h2>
+    <p class="hint">配信2は自動で止まり、ページに戻ると再開します。配信1を小窓で見続けるには、配信1の映像内にある「全画面」ボタンを押してからホーム画面に戻ってください(iPhone/iPadの設定 →「一般」→「ピクチャインピクチャ」→「自動的に開始」をオンにしておきます)。映像内に小窓ボタンが出る場合は、それを押しても大丈夫です。</p>
     <p class="hint">再生は「両方を音ありで再生」を使うと止まりにくくなります。片方だけ音を消したいときは、映像の中のスピーカーマークを使ってください。音量は本体のボタンで調整します。</p>
 
     <details id="setup">
@@ -248,8 +250,13 @@
       });
       players[key] = p;
       p.addEventListener(Twitch.Player.PAUSE, () => {
+        // ホーム画面に戻っている間は再開を試みない(ぷつぷつ音の原因になるため)
+        if (document.hidden) return;
         if (wantPlay[key] && $('resume').checked) {
-          setTimeout(() => { try { if (players[key].isPaused()) players[key].play(); } catch (e) {} }, 700);
+          setTimeout(() => {
+            if (document.hidden) return;
+            try { if (players[key].isPaused()) players[key].play(); } catch (e) {}
+          }, 700);
         }
       });
     }
@@ -266,6 +273,27 @@
       p.setMuted(false);
       p.play();
     });
+  });
+
+  /* ---------- ホーム画面に戻ったとき ---------- */
+  // 配信2は止めて、配信1だけ小窓(ピクチャインピクチャ)で続けられるようにする
+  let pausedByHide = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      const p = players.B;
+      if (p) { try { if (!p.isPaused()) { p.pause(); pausedByHide = true; } } catch (e) {} }
+    } else {
+      // 戻ってきたら、止まっている配信を再開する
+      setTimeout(() => {
+        KEYS.forEach(key => {
+          const p = players[key];
+          if (!p || !wantPlay[key]) return;
+          if (key === 'B' && !pausedByHide && !$('resume').checked) return;
+          try { if (p.isPaused()) p.play(); } catch (e) {}
+        });
+        pausedByHide = false;
+      }, 500);
+    }
   });
 
   /* ---------- チャット(ログイン不要の読み取り専用) ---------- */
